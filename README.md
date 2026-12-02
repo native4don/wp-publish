@@ -7,4 +7,16 @@ Publish Markdown pages to a WordPress site through its REST API.
 - Runs as a dry run unless told to publish.
 - Records each published page's id by key and language in `published.yml`, ready for pairing translations later.
 
+## Importing posts
+
+`wp-import-posts POSTS_YML --credentials FILE [--publish]` imports HTML post files as posts.
+
+- Each post is listed in a `posts.yml` beside the files: the file, its slug, and optionally its status (draft unless set), date, tags, categories, and the pictures it uses (each a local file and the address the post body uses for it).
+- Each post file starts with a front matter block holding its title and date, followed by its HTML body.
+- Pictures are uploaded to the media library, or reused if a picture with the same file name is already there, and the post body is pointed at the new copies.
+- Tags and categories are found by name, or created.
+- A post already on the site, found by slug, is left alone, so a re-run never overwrites edits made in WordPress.
+- Square-bracket text in a post is listed in the report but does not stop the import.
+- Runs as a dry run unless told to publish.
+
 MIT License.
