@@ -7,5 +7,6 @@ dist/
 pages.yml
 published.yml
 posts.yml
+uploaded.yml
 tests/
 .DS_Store

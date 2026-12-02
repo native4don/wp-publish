@@ -3,10 +3,12 @@
 A post already on the site (found by slug) is left alone, so a re-run never
 overwrites edits made in WordPress. Only WordPress's own REST API is used.
 """
+import os
 from pathlib import Path
 from typing import Callable
 
 import requests
+import yaml
 
 from .content import ContentError, find_internal_notes, read_html_post
 from .credentials import load_credentials
@@ -27,8 +29,11 @@ def run_import(
     Each post's outcome is passed to report as one line as soon as it is known.
     Returns 0 when every post went through, 1 otherwise.
     """
-    posts = load_posts(Path(posts_yml))
+    posts_yml = Path(posts_yml)
+    posts = load_posts(posts_yml)
     creds = load_credentials(credentials)
+    ledger_path = posts_yml.parent / "uploaded.yml"
+    ledger = _load_ledger(ledger_path)
     session = requests.Session()
     session.auth = (creds.user, creds.password)
     api = f"{creds.url}/wp-json/wp/v2"
@@ -39,20 +44,36 @@ def run_import(
     for number, post in enumerate(posts, start=1):
         prefix = f"{number} of {total} {post.slug}:"
         try:
-            outcome = _one(session, api, post, publish)
+            outcome = _one(session, api, post, publish, ledger, posts_yml.parent)
         except PageFailed as error:
             failures += 1
             report(f"{prefix} failed: {error}")
             continue
+        finally:
+            if publish:
+                _save_ledger(ledger_path, ledger)
         report(f"{prefix} {outcome}")
     return 1 if failures else 0
+
+
+def _load_ledger(path: Path) -> dict:
+    """The pictures already uploaded, by path relative to posts.yml's folder."""
+    if not path.exists():
+        return {}
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return data if isinstance(data, dict) else {}
+
+
+def _save_ledger(path: Path, ledger: dict) -> None:
+    if ledger:
+        path.write_text(yaml.safe_dump(ledger, sort_keys=True, allow_unicode=True), encoding="utf-8")
 
 
 def _pictures(count: int) -> str:
     return f"{count} picture" + ("" if count == 1 else "s")
 
 
-def _one(session: requests.Session, api: str, post: Post, publish: bool) -> str:
+def _one(session: requests.Session, api: str, post: Post, publish: bool, ledger: dict, base: Path) -> str:
     try:
         text = post.file.read_text(encoding="utf-8")
     except OSError as error:
@@ -68,7 +89,10 @@ def _one(session: requests.Session, api: str, post: Post, publish: bool) -> str:
         return f"already there as post {existing}, left alone"
 
     if not publish:
-        to_upload = sum(1 for picture in post.media if not find_media(session, api, picture.file))
+        to_upload = sum(
+            1 for picture in post.media
+            if _key(picture.file, base) not in ledger and not find_media(session, api, picture.file)
+        )
         new_terms = [
             name
             for taxonomy, names in (("tags", post.tags), ("categories", post.categories))
@@ -81,7 +105,7 @@ def _one(session: requests.Session, api: str, post: Post, publish: bool) -> str:
         return f"would create {post.status} ({detail}){notes}"
 
     for picture in post.media:
-        _, new_url = upload_media(session, api, picture.file)
+        _, new_url = upload_media(session, api, picture.file, ledger=ledger, key=_key(picture.file, base))
         html = html.replace(picture.url, new_url)
     fields = {
         "title": title,
@@ -96,6 +120,11 @@ def _one(session: requests.Session, api: str, post: Post, publish: bool) -> str:
     response = _send(session, f"{api}/posts", fields)
     post_id = _confirmed_id(response)
     return f"created {post.status} {post_id} ({_pictures(len(post.media))}){notes}"
+
+
+def _key(path: Path, base: Path) -> str:
+    """A picture's ledger key: its path relative to posts.yml's folder."""
+    return os.path.relpath(path, base)
 
 
 def _find_post(session: requests.Session, api: str, slug: str) -> int | None:
