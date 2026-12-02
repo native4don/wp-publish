@@ -6,3 +6,6 @@ dist/
 *.env
 pages.yml
 published.yml
+posts.yml
+tests/
+.DS_Store
