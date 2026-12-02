@@ -11,6 +11,7 @@ test = ["pytest", "responses"]
 
 [project.scripts]
 wp-publish = "wp_publish.cli:main"
+wp-import-posts = "wp_publish.cli:import_main"
 
 [build-system]
 requires = ["setuptools>=68"]
