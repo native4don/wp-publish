@@ -13,7 +13,8 @@ Publish Markdown pages to a WordPress site through its REST API.
 
 - Each post is listed in a `posts.yml` beside the files: the file, its slug, and optionally its status (draft unless set), date, tags, categories, and the pictures it uses (each a local file and the address the post body uses for it).
 - Each post file starts with a front matter block holding its title and date, followed by its HTML body.
-- Pictures are uploaded to the media library, or reused if a picture with the same file name is already there, and the post body is pointed at the new copies.
+- Pictures are uploaded to the media library, and the post body is pointed at the new copies. A picture already there is reused only when both its file name and its file size match, since different pictures can share a name.
+- Each upload is recorded in `uploaded.yml` beside `posts.yml`, so a re-run reuses it instead of uploading again.
 - Tags and categories are found by name, or created.
 - A post already on the site, found by slug, is left alone, so a re-run never overwrites edits made in WordPress.
 - Square-bracket text in a post is listed in the report but does not stop the import.
